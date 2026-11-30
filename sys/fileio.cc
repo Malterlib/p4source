@@ -47,6 +47,8 @@
 # include <pathsys.h>
 # include "fileio.h"
 
+# include <mutex>
+
 // We need to know the user's umask so that Chmod() doesn't give
 // away permissions beyond the umask.
 
@@ -92,13 +94,17 @@ const FileIOBinary::OpenMode FileIOBinary::openModes[4] = {
 
 FileIO::FileIO()
 {
-	// Get the umask if we don't know it already.
+	// Get the umask if we don't know it already.  Clients are created
+	// on several threads at once, so only the first one reads it, and
+	// the others wait for it.
 
-	if( global_umask < 0 )
+	static std::once_flag umaskOnce;
+
+	std::call_once( umaskOnce, []()
 	{
 	    global_umask = umask( 0 );
 	    (void)umask( global_umask );
-	}
+	} );
 }
 
 void
