@@ -43,6 +43,8 @@
 
 # include <locale.h>
 
+# include <mutex>
+
 // The global definition
 
 Enviro enviro;
@@ -1112,6 +1114,13 @@ Enviro::GetItemSystemIgnore( const char *var )
 void
 Enviro::GetLocale( StrBuf& l, Error* e )
 {
+	// setlocale() may return a buffer that its next call frees, as
+	// macOS does, and clients are created on several threads at
+	// once, so query and copy the locale under a lock.
+
+	static std::mutex localeMutex;
+	std::lock_guard<std::mutex> lock( localeMutex );
+
 	const char* lc = setlocale( LC_ALL, NULL );
 
 	if( lc )
